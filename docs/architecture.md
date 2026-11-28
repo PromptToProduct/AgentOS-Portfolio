@@ -6,7 +6,7 @@ A reviewer submits a synthetic IT help-desk ticket describing a routine equipmen
 
 ## Component boundaries
 
-The first implementation uses a PowerShell-invoked Python CLI and SQLite to validate the workflow without package downloads. The table below describes the target application. The CLI stores the current draft, final decision, timestamps, and latest failure rather than a separate event history.
+The first implementation uses a Python CLI, a loopback-only browser demo, and a shared SQLite file. The prototype stores the current draft, final decision, timestamps, and latest failure. The table below describes the target application.
 
 | Component | Responsibility and planned technology |
 | --- | --- |

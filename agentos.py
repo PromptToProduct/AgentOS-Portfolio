@@ -124,6 +124,12 @@ def review(db, run_id, correction):
     )
 
 
+def validate_run_id(run_id):
+    if not run_id.isascii() or not 1 <= len(run_id) <= 64 or not run_id.replace("-", "").isalnum():
+        raise ValueError("Run ID must use 1 to 64 ASCII letters, digits, or hyphens")
+    return run_id
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -140,8 +146,7 @@ def main():
     args = parser.parse_args()
 
     try:
-        if not args.run_id.isascii() or not 1 <= len(args.run_id) <= 64 or not args.run_id.replace("-", "").isalnum():
-            raise ValueError("Run ID must use 1 to 64 ASCII letters, digits, or hyphens")
+        validate_run_id(args.run_id)
         with closing(sqlite3.connect(DATABASE, timeout=DATABASE_TIMEOUT_SECONDS)) as db, db:
             db.row_factory = sqlite3.Row
             db.execute(SCHEMA)
