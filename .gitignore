@@ -10,3 +10,5 @@ node_modules/
 dist/
 playwright-report/
 test-results/
+agentos.sqlite3
+agentos.sqlite3-*
