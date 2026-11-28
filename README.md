@@ -30,3 +30,16 @@ From the repository folder, start the browser demo with the same Python 3.12 exe
 ```
 
 Open [the local AgentOS demo](http://127.0.0.1:8765). Submit a synthetic ticket, or enter `smoke-1` in **Open saved run** to see an existing CLI decision. The browser and CLI share the same SQLite file. Press Ctrl+C in PowerShell to stop the demo. Saved runs remain available after restarting it.
+
+## Docker Desktop demo
+
+Stop the native browser demo with Ctrl+C to free port 8765. Keep your Windows Ollama instance running with `qwen3:4b` available. Start Docker Desktop and run these commands from the repository folder:
+
+```powershell
+docker compose up --build -d
+docker compose exec agentos python -c "from urllib.request import urlopen; print(urlopen('http://host.docker.internal:11434/api/tags', timeout=10).status)"
+```
+
+An HTTP 200 confirms the container can reach Windows Ollama. If that check fails, use the native browser demo while troubleshooting local Docker networking. The first Docker build may download the free Python base image. Inference uses your existing Windows model.
+
+Open [the Docker demo](http://127.0.0.1:8765), submit a synthetic ticket, and save the decision. Copy the run ID shown in the browser. Run `docker compose down` and then `docker compose up -d`. Reopen the run by ID to verify persistence. The Docker demo starts with its own SQLite database in a named volume. The native CLI and browser keep using the existing repository database, including `smoke-1`.

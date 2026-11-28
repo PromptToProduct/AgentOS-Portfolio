@@ -4,6 +4,7 @@ from hmac import compare_digest
 from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
 from secrets import token_hex
 import sqlite3
 from urllib.parse import parse_qs, urlencode, urlsplit
@@ -12,6 +13,7 @@ from uuid import uuid4
 import agentos
 
 HOST = "127.0.0.1"
+BIND_HOST = os.environ.get("AGENTOS_BIND_HOST", HOST)
 PORT = 8765
 TOKEN = token_hex(32)
 STYLE = """
@@ -190,7 +192,7 @@ class DemoHandler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    with ThreadingHTTPServer((HOST, PORT), DemoHandler) as server:
+    with ThreadingHTTPServer((BIND_HOST, PORT), DemoHandler) as server:
         print(f"Open http://{HOST}:{PORT} in your browser. Press Ctrl+C to stop.", flush=True)
         try:
             server.serve_forever()

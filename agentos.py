@@ -1,6 +1,7 @@
 """Local help-desk triage for synthetic tickets."""
 import argparse
 import json
+import os
 import sqlite3
 import sys
 from contextlib import closing
@@ -13,7 +14,8 @@ OLLAMA_TIMEOUT_SECONDS = 120
 DATABASE_TIMEOUT_SECONDS = OLLAMA_TIMEOUT_SECONDS + 5
 CATEGORIES = ("hardware", "software", "network", "other")
 PRIORITIES = ("low", "medium", "high")
-DATABASE = Path(__file__).resolve().with_name("agentos.sqlite3")
+DATABASE = Path(os.environ.get("AGENTOS_DATABASE", Path(__file__).resolve().with_name("agentos.sqlite3")))
+OLLAMA_URL = os.environ.get("AGENTOS_OLLAMA_URL", "http://127.0.0.1:11434")
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS runs (
     id TEXT PRIMARY KEY,
@@ -31,7 +33,7 @@ CREATE TABLE IF NOT EXISTS runs (
 
 def recommend(ticket):
     request = Request(
-        "http://127.0.0.1:11434/api/chat",
+        OLLAMA_URL.rstrip("/") + "/api/chat",
         data=json.dumps({
             "model": MODEL,
             "stream": False,
