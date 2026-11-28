@@ -9,6 +9,8 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 
 MODEL = "qwen3:4b"
+OLLAMA_TIMEOUT_SECONDS = 120
+DATABASE_TIMEOUT_SECONDS = OLLAMA_TIMEOUT_SECONDS + 5
 CATEGORIES = ("hardware", "software", "network", "other")
 PRIORITIES = ("low", "medium", "high")
 DATABASE = Path(__file__).resolve().with_name("agentos.sqlite3")
@@ -56,7 +58,7 @@ def recommend(ticket):
         }).encode(),
         headers={"Content-Type": "application/json"},
     )
-    with urlopen(request, timeout=45) as response:
+    with urlopen(request, timeout=OLLAMA_TIMEOUT_SECONDS) as response:
         body = response.read(65537)
     if len(body) > 65536:
         raise ValueError("Ollama response exceeded the size limit")
@@ -140,7 +142,7 @@ def main():
     try:
         if not args.run_id.isascii() or not 1 <= len(args.run_id) <= 64 or not args.run_id.replace("-", "").isalnum():
             raise ValueError("Run ID must use 1 to 64 ASCII letters, digits, or hyphens")
-        with closing(sqlite3.connect(DATABASE, timeout=50)) as db, db:
+        with closing(sqlite3.connect(DATABASE, timeout=DATABASE_TIMEOUT_SECONDS)) as db, db:
             db.row_factory = sqlite3.Row
             db.execute(SCHEMA)
             if args.command == "submit":

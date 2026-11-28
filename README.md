@@ -18,3 +18,5 @@ $python312 = Join-Path $HOME 'AppData\Local\Programs\Python\Python312\python.exe
 ```
 
 Use `accept demo-1` to keep a draft as written. Each run allows one final decision. If a submission records an Ollama failure, repeat the original `submit` command with `--retry` after restoring Ollama. The web application and PostgreSQL are future milestones. The prototype has no Python package dependencies.
+
+The first request may take longer while Ollama loads the model. AgentOS gives Ollama a 120-second socket timeout.
