@@ -2,7 +2,7 @@ FROM python:3.12-slim
 
 WORKDIR /app
 RUN mkdir -p /data && chown 65532:65532 /data
-COPY agentos.py agentos_web.py ./
+COPY agentos.py agentos_web.py agentos_knowledge.py agentos_learning.py ./
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

@@ -21,6 +21,8 @@ The application service owns the run state and data writes. Draft generation can
 
 ## Learning and safety
 
+The demo implements a small dependency-free text classifier with two prediction heads and a majority baseline. Promotions are versioned in SQLite and can be rolled back. The six held-out synthetic examples are a functional check for the demo. A larger independent evaluation is needed for operational use. The first retrieval adapter searches bundled text notes and adds relevant excerpts to the Ollama prompt.
+
 Start with reviewer corrections as labeled examples. Keep evaluation examples separate from training and compare category and priority performance against the baseline. Assign a version to each candidate model and require review of evaluation results before promotion. Preserve the prior version for rollback.
 
 Run the prototype on loopback with synthetic data. Treat model output as data and use schema validation before presenting it. Keep shell execution, filesystem access, outbound actions, and credentials outside model control. A future external integration requires its own permission checks and explicit human approval before side effects. Multi-user or network exposure requires a separate access-control and data-handling design.

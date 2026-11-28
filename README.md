@@ -43,3 +43,11 @@ docker compose exec agentos python -c "from urllib.request import urlopen; print
 An HTTP 200 confirms the container can reach Windows Ollama. If that check fails, use the native browser demo while troubleshooting local Docker networking. The first Docker build may download the free Python base image. Inference uses your existing Windows model.
 
 Open [the Docker demo](http://127.0.0.1:8765), submit a synthetic ticket, and save the decision. Copy the run ID shown in the browser. Run `docker compose down` and then `docker compose up -d`. Reopen the run by ID to verify persistence. The Docker demo starts with its own SQLite database in a named volume. The native CLI and browser keep using the existing repository database, including `smoke-1`.
+
+To run the Docker build, live inference, approval, and persistence checks together, run `& $python312 .\verify_demo.py` from the repository. It creates one synthetic run and recreates the AgentOS container while preserving its volume.
+
+## Local learning and references
+
+`agentos_learning.py evaluate` scores a candidate trained on bundled synthetic examples and reviewed tickets from the selected database. It reports category and priority counts against majority baselines and retrieval recall on six held-out synthetic examples. Use only synthetic reviews. Use `promote VERSION` with the version printed by evaluation to activate a candidate that beats both baselines. Use `predict "synthetic ticket"` to see the active classifier's output and reference IDs. `rollback` restores the previous promoted version when one exists. Prefix these commands with `& $python312 .\agentos_learning.py`, or use `docker compose exec agentos python agentos_learning.py` to work with the Docker database.
+
+New Ollama drafts can use snippets from four bundled reference notes. Reference retrieval uses local word matching. The promoted classifier is exposed through the learning command for evaluation and demonstration. Ollama still generates the browser and CLI drafts.

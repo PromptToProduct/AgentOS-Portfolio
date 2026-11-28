@@ -2,3 +2,5 @@
 !Dockerfile
 !agentos.py
 !agentos_web.py
+!agentos_knowledge.py
+!agentos_learning.py
