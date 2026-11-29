@@ -120,6 +120,38 @@ def candidate():
     return sha256(artifact.encode()).hexdigest()[:16], artifact, evaluate(model)
 
 
+def feedback_preview(database, ticket):
+    """Compare a baseline prediction with an in-memory fit on saved corrections."""
+    benchmark_keys = {frozenset(terms(row[0])) for row in HOLDOUT}
+    corrections = {}
+    if database.exists():
+        with closing(sqlite3.connect(f"{database.resolve().as_uri()}?mode=ro", uri=True)) as db:
+            if db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'runs'").fetchone():
+                reviews = db.execute(
+                    """SELECT ticket, draft, decision FROM runs
+                       WHERE draft IS NOT NULL AND decision IS NOT NULL AND reviewed_at IS NOT NULL
+                       ORDER BY reviewed_at, id"""
+                )
+                for text, draft, decision in reviews:
+                    key = frozenset(terms(text))
+                    if not key or key in benchmark_keys:
+                        continue
+                    before, after = json.loads(draft), json.loads(decision)
+                    labels = after["category"], after["priority"]
+                    if labels != (before["category"], before["priority"]):
+                        corrections[key] = (text, *labels)
+
+    baseline = train(TRAINING)
+    baseline["artifact_version"] = ARTIFACT_VERSION
+    preview = train((*TRAINING, *corrections.values()))
+    preview["artifact_version"] = ARTIFACT_VERSION
+    return {
+        "mode": "feedback_preview", "corrections_used": len(corrections),
+        "baseline": predict(baseline, ticket), "preview": predict(preview, ticket),
+        "references": [key for key, _ in retrieve(ticket)],
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
@@ -129,7 +161,19 @@ def main():
     commands.add_parser("rollback")
     prediction = commands.add_parser("predict")
     prediction.add_argument("ticket")
+    feedback = commands.add_parser("feedback-preview", help="Compare predictions using saved synthetic corrections")
+    feedback.add_argument("ticket")
     args = parser.parse_args()
+    if args.action == "feedback-preview":
+        if not 1 <= len(args.ticket.strip()) <= 2000:
+            parser.error("Ticket must contain 1 to 2000 characters")
+        try:
+            result = feedback_preview(agentos.DATABASE, args.ticket)
+        except (sqlite3.Error, ValueError, KeyError, TypeError):
+            parser.error("Could not read saved reviews from the local database.")
+        print(json.dumps(result, indent=2))
+        return
+
     with closing(sqlite3.connect(agentos.DATABASE)) as db, db:
         db.execute("""CREATE TABLE IF NOT EXISTS learning_versions (
             version TEXT PRIMARY KEY, artifact TEXT NOT NULL, metrics TEXT NOT NULL)""")

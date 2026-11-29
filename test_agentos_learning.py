@@ -59,6 +59,41 @@ class LearningTests(unittest.TestCase):
             self.assertGreater(score, 0)
             self.assertLessEqual(score, 1)
 
+    def test_feedback_preview_uses_only_label_corrections_and_keeps_benchmark_fixed(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory, "feedback.sqlite3")
+            ticket = "doublesettlement vendorledger"
+            empty = cli(path, "feedback-preview", ticket)
+            self.assertEqual(empty["corrections_used"], 0)
+            self.assertEqual(empty["baseline"], empty["preview"])
+            self.assertFalse(path.exists())
+            draft = agentos.validate("other", "low", "Draft")
+            db = sqlite3.connect(path)
+            with db:
+                db.execute(agentos.SCHEMA)
+                rows = (
+                    ("a", ticket, agentos.validate("hardware", "medium", "Earlier correction")),
+                    ("b", "Vendorledger DOUBLESETTLEMENT!", agentos.validate("billing", "high", "Correction")),
+                    ("c", "Another request", draft),
+                    ("d", "Rationale update", agentos.validate("other", "low", "Different rationale")),
+                    ("e", learning.HOLDOUT[0][0], agentos.validate("hardware", "high", "Benchmark match")),
+                )
+                db.executemany(
+                    """INSERT INTO runs (id, ticket, model, prompt_version, draft, decision, reviewed_at)
+                       VALUES (?, ?, 'local', 3, ?, ?, '2026-01-01')""",
+                    [(run, text, json.dumps(draft), json.dumps(decision)) for run, text, decision in rows],
+                )
+            db.close()
+            snapshot = path.read_bytes()
+            result = cli(path, "feedback-preview", ticket)
+            self.assertEqual(result["corrections_used"], 1)
+            self.assertEqual(result["baseline"], empty["baseline"])
+            self.assertEqual(result["preview"]["category"], "billing")
+            self.assertEqual(result["preview"]["priority"], "high")
+            self.assertEqual(path.read_bytes(), snapshot)
+            evaluation = cli(path, "evaluate")
+            self.assertEqual(evaluation, {"version": self.version, **self.metrics})
+
     def test_legacy_prediction_promotion_and_rollback(self):
         # An unversioned artifact and the original SQLite tables predate V2.
         legacy = learning.train([("Router offline", "network", "high")])

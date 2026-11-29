@@ -60,6 +60,18 @@ Replace `VERSION` with the identifier printed by evaluation. The report includes
 
 Confidence scores are uncalibrated. The classifier flags a prediction for human review if either score is below 0.75, fewer than two training terms match, or the artifact predates V2. The classifier is advisory. Ollama generates browser and CLI drafts, and the reviewer records the final decision. Use `rollback` to restore the previous promoted classifier when one exists. V1 artifacts and existing decisions remain readable.
 
+## Preview learning from human corrections
+
+After saving a category or priority correction on a synthetic ticket, compare the bundled classifier with an experimental classifier trained on those corrections:
+
+```powershell
+docker compose exec agentos python agentos_learning.py feedback-preview "The supplier charged us twice for the same subscription."
+```
+
+The report shows both predictions and the number of unique corrections used. Accepted drafts and rationale-only changes contribute no labels. If multiple corrections have the same set of normalized words, the latest saved correction wins, with run ID breaking timestamp ties. Exact normalized matches to benchmark tickets are skipped. The preview fits in memory, reads the selected database without writing to it, and stays outside benchmark evaluation and promotion. The preview scores describe model confidence only. Use synthetic tickets and corrections.
+
+For a native database, run `agentos_learning.py feedback-preview` with the same Python executable used to launch the demo.
+
 ## Run without Docker
 
 With Python 3.12 and Ollama running, start the browser demo from the repository root:
