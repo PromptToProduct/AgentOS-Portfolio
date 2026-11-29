@@ -15,7 +15,7 @@ SCENARIOS = {
         "Spreadsheet application crashes when opening a workbook", "Installing the desktop application returns an error",
         "The calendar application freezes during export", "The document editor stopped saving after an update",
         "A browser extension prevents the page from loading", "The report generator crashes on preview",
-        "The code editor hangs when indexing files", "The package installer fails during setup",
+        "The code editor hangs when indexing files", "An approved software patch upgrades the document editor during a maintenance window",
         "The mail client freezes while opening an attachment", "The backup program displays a version conflict",
         "Application search stopped working after a patch", "A software license prevents the application from launching",
     ),

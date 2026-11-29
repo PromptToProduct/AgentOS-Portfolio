@@ -59,6 +59,17 @@ class LearningTests(unittest.TestCase):
             self.assertGreater(score, 0)
             self.assertLessEqual(score, 1)
 
+    def test_routine_editor_maintenance_is_low_priority_software(self):
+        training_keys = {frozenset(terms(row[0])) for row in learning.TRAINING}
+        tickets = (
+            "Please schedule the standard document editor update for the next maintenance window.",
+            "Apply the latest word processor software patch to the spare computer next month.",
+        )
+        for ticket in tickets:
+            with self.subTest(ticket=ticket):
+                self.assertNotIn(frozenset(terms(ticket)), training_keys)
+                self.assertEqual(learning.classify(self.model, ticket), ["software", "low"])
+
     def test_cosmetic_laptop_damage_is_low_priority_hardware(self):
         training_keys = {frozenset(terms(row[0])) for row in learning.TRAINING}
         tickets = (
