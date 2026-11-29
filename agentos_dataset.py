@@ -8,7 +8,7 @@ SCENARIOS = {
         "External monitor flickers when connected", "Dock power supply is failing",
         "Several keyboard keys stick", "Headset microphone produces static",
         "The barcode scanner trigger is broken", "Webcam lens is damaged",
-        "Trackpad buttons fail to click", "Desktop fan rattles loudly",
+        "Trackpad buttons fail to click", "A cosmetic dent is visible on a decommissioned laptop's metal casing",
         "The SSD reports disk health warnings", "A faulty print roller leaves stripes on copier output",
     ),
     "software": (

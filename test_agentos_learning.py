@@ -59,6 +59,17 @@ class LearningTests(unittest.TestCase):
             self.assertGreater(score, 0)
             self.assertLessEqual(score, 1)
 
+    def test_cosmetic_laptop_damage_is_low_priority_hardware(self):
+        training_keys = {frozenset(terms(row[0])) for row in learning.TRAINING}
+        tickets = (
+            "Please log a cosmetic dent in the retired laptop for next month's asset review.",
+            "A dent in the laptop casing needs documenting for inventory. No active work is affected.",
+        )
+        for ticket in tickets:
+            with self.subTest(ticket=ticket):
+                self.assertNotIn(frozenset(terms(ticket)), training_keys)
+                self.assertEqual(learning.classify(self.model, ticket), ["hardware", "low"])
+
     def test_copier_faults_use_work_impact_for_priority(self):
         training_keys = {frozenset(terms(row[0])) for row in learning.TRAINING}
         cases = (
