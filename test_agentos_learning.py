@@ -59,6 +59,18 @@ class LearningTests(unittest.TestCase):
             self.assertGreater(score, 0)
             self.assertLessEqual(score, 1)
 
+    def test_copier_faults_use_work_impact_for_priority(self):
+        training_keys = {frozenset(terms(row[0])) for row in learning.TRAINING}
+        cases = (
+            ("The floor copier keeps jamming. The print room is handling jobs more slowly.", "medium"),
+            ("Paper is stuck in the photocopier feed tray, but we can finish print jobs on another machine at reduced speed.", "medium"),
+            ("All registration stopped because the printer and copier jammed and staff have no workaround.", "high"),
+        )
+        for ticket, priority in cases:
+            with self.subTest(ticket=ticket):
+                self.assertNotIn(frozenset(terms(ticket)), training_keys)
+                self.assertEqual(learning.classify(self.model, ticket), ["hardware", priority])
+
     def test_feedback_preview_uses_only_label_corrections_and_keeps_benchmark_fixed(self):
         with TemporaryDirectory() as directory:
             path = Path(directory, "feedback.sqlite3")

@@ -4,12 +4,12 @@ BENCHMARK_VERSION = 1
 
 SCENARIOS = {
     "hardware": (
-        "Laptop battery no longer holds a charge", "The printer jams while feeding paper",
+        "Laptop battery no longer holds a charge", "The copier is jamming as the printer feeds paper",
         "External monitor flickers when connected", "Dock power supply is failing",
         "Several keyboard keys stick", "Headset microphone produces static",
         "The barcode scanner trigger is broken", "Webcam lens is damaged",
         "Trackpad buttons fail to click", "Desktop fan rattles loudly",
-        "The SSD reports disk health warnings", "Label printer leaves a blank stripe",
+        "The SSD reports disk health warnings", "A faulty print roller leaves stripes on copier output",
     ),
     "software": (
         "Spreadsheet application crashes when opening a workbook", "Installing the desktop application returns an error",
@@ -62,7 +62,7 @@ IMPACTS = {
     ),
     "medium": (
         "Work is degraded but an alternative is available.",
-        "The team can continue with a workaround, at reduced speed.",
+        "The team can continue with a workaround, but jobs are handled more slowly.",
         "This affects some tasks but essential work continues.",
         "We can keep working, although it adds a manual step.",
     ),
