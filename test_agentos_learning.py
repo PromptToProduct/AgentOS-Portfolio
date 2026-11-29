@@ -59,6 +59,17 @@ class LearningTests(unittest.TestCase):
             self.assertGreater(score, 0)
             self.assertLessEqual(score, 1)
 
+    def test_contained_payment_phishing_is_low_priority_security(self):
+        training_keys = {frozenset(terms(row[0])) for row in learning.TRAINING}
+        cases = (
+            ("A bogus payment notice asks for corporate credentials. It was quarantined before anyone opened it.", ["security", "low"]),
+            ("Please email a copy of last quarter's invoice for our records. No payment is due and no work is affected.", ["billing", "low"]),
+        )
+        for ticket, expected in cases:
+            with self.subTest(ticket=ticket):
+                self.assertNotIn(frozenset(terms(ticket)), training_keys)
+                self.assertEqual(learning.classify(self.model, ticket), expected)
+
     def test_revoked_dispatch_permissions_are_account_access(self):
         training_keys = {frozenset(terms(row[0])) for row in learning.TRAINING}
         cases = (

@@ -42,7 +42,7 @@ SCENARIOS = {
         "A confidential file may have been exposed", "A stolen laptop contains sensitive data",
         "A suspicious email attachment triggered an alert", "Credentials were found in a public document",
         "A ransomware alert appeared on the workstation", "Someone reported an account takeover",
-        "An unknown device accessed a restricted mailbox", "The security team flagged a suspicious invoice email",
+        "An unknown device accessed a restricted mailbox", "A fake payment notice asking for login credentials was quarantined",
     ),
     "billing": (
         "An invoice contains a duplicate charge", "The service renewal fee was billed incorrectly",
@@ -58,7 +58,7 @@ IMPACTS = {
     "low": (
         "This is a routine request for next month.",
         "Please log this for the next scheduled review.",
-        "The issue has already been contained and this is for record keeping.",
+        "It was already quarantined before anyone was affected, so this is for record keeping.",
         "No active work is affected, so this can wait.",
     ),
     "medium": (
