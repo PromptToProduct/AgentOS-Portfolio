@@ -51,6 +51,25 @@ class LearningTests(unittest.TestCase):
                 self.assertIn(reference, dict(retrieve(ticket)))
                 self.assertEqual(agentos.validate(category, "low", "Synthetic decision")["category"], category)
 
+    def test_references_ignore_filler_words(self):
+        self.assertEqual(retrieve("Can you change my job title in the staff directory? No rush."), [])
+        self.assertEqual(retrieve("Our card was declined on the invoice payment")[0][0], "KB-BILL")
+
+    def test_ollama_draft_is_cross_checked_by_the_classifier(self):
+        ticket = "The printer is jammed, so we are using a slower manual method on another floor."
+        draft = agentos.validate("hardware", "low", "Printer jam.")
+        combined = agentos.combine_with_classifier(draft, ticket)
+        self.assertEqual(learning.predict(self.model, ticket)["priority"], "medium")
+        self.assertEqual(combined["category"], "hardware")
+        self.assertEqual(combined["priority"], "medium")
+        self.assertIn("raised to medium", combined["rationale"])
+        disagreement = agentos.combine_with_classifier(agentos.validate("billing", "high", "x" * 500), ticket)
+        self.assertEqual(disagreement["category"], "billing")
+        self.assertIn("Review: the local classifier suggested hardware.", disagreement["rationale"])
+        self.assertLessEqual(len(disagreement["rationale"]), 500)
+        agreed = agentos.combine_with_classifier(agentos.validate("hardware", "medium", "Printer jam."), ticket)
+        self.assertEqual(agreed["rationale"], "Printer jam.")
+
     def test_review_when_evidence_is_missing(self):
         result = learning.predict(self.model, "zzxyqq vbbqqq")
         self.assertTrue(result["requires_human_review"])

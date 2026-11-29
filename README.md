@@ -44,9 +44,23 @@ The classifier trains on **432 synthetic tickets generated from 144 scenarios** 
 | Metric | V2 | Majority baseline |
 | --- | ---: | ---: |
 | Category correct | 16/18 | 3/18 |
-| Priority correct | 16/18 | 6/18 |
+| Priority correct | 17/18 | 6/18 |
 | Category macro F1 | 0.887 | |
-| Priority macro F1 | 0.889 | |
+| Priority macro F1 | 0.944 | |
+
+## Ollama drafts with a classifier cross-check
+
+Ollama writes each draft. The reference lookup ignores filler words, so unrelated notes are not attached. The bundled classifier then cross-checks the draft: a low priority is raised to medium when the classifier detects degraded work, and the rationale carries a review note when the two disagree on the category. The reviewer always makes the final decision.
+
+On 30 newly written synthetic tickets, locked before any tuning and scored once:
+
+| Setup | Category | Priority | Fully correct |
+| --- | ---: | ---: | ---: |
+| Classifier alone | 16/30 | 18/30 | 6/30 |
+| Previous Ollama setup | 19/30 | 22/30 | 14/30 |
+| Cross-checked Ollama setup | 27/30 | 25/30 | 23/30 |
+
+All three wrong categories carried a review note. These are small synthetic sets, so treat the numbers as indicative.
 
 The expected reference appeared in the top two for 16 of 18 tickets. The classifier flagged 7 of 18 tickets for review.
 
