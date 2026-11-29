@@ -1,57 +1,87 @@
 # AgentOS
 
-AgentOS is the first PromptToProduct portfolio project. It is a local-first application for running and reviewing AI-assisted workflows. The first workflow will draft an internal IT help-desk triage recommendation from a synthetic ticket so a reviewer can accept or correct it.
+AgentOS is a local-first help-desk triage demo from PromptToProduct. Submit a synthetic ticket, get a draft from Ollama, and accept or correct it in the browser. AgentOS stores the draft and the human decision in SQLite so you can reopen the run later.
 
-The first triage prototype runs from PowerShell. It uses Python 3.12, the local Ollama instance, and a SQLite database stored beside the script. Use only synthetic tickets.
+- **Local inference** with Ollama and `qwen3:4b`, with no hosted API required.
+- **Human review** of drafts across hardware, software, network, security, billing, and other requests.
+- **Versioned classifier** with confidence scores, review flags, promotion, and rollback.
 
-- [Standing project rules](AGENTS.md)
-- [Architecture and delivery milestones](docs/architecture.md)
+## Run the Docker demo
 
-From the repository folder, with Ollama running and `qwen3:4b` available:
-
-```powershell
-$python312 = Join-Path $HOME 'AppData\Local\Programs\Python\Python312\python.exe'
-& $python312 .\agentos.py submit demo-1 'The demo workstation cannot connect to Wi-Fi.'
-& $python312 .\agentos.py show demo-1
-& $python312 .\agentos.py correct demo-1 network high 'The workstation cannot get online.'
-& $python312 .\agentos.py show demo-1
-```
-
-Use `accept demo-1` to keep a draft as written. Each run allows one final decision. If a submission records an Ollama failure, repeat the original `submit` command with `--retry` after restoring Ollama. The web application and PostgreSQL are future milestones. The prototype has no Python package dependencies.
-
-The first request may take longer while Ollama loads the model. AgentOS gives Ollama a 120-second socket timeout.
-
-## Browser demo
-
-From the repository folder, start the browser demo with the same Python 3.12 executable:
-
-```powershell
-& $python312 .\agentos_web.py
-```
-
-Open [the local AgentOS demo](http://127.0.0.1:8765). Submit a synthetic ticket, or enter `smoke-1` in **Open saved run** to see an existing CLI decision. The browser and CLI share the same SQLite file. Press Ctrl+C in PowerShell to stop the demo. Saved runs remain available after restarting it.
-
-## Docker Desktop demo
-
-Stop the native browser demo with Ctrl+C to free port 8765. Keep your Windows Ollama instance running with `qwen3:4b` available. Start Docker Desktop and run these commands from the repository folder:
+Start Docker Desktop and Ollama on Windows. Make sure `qwen3:4b` is available in Ollama, then run this from the repository root:
 
 ```powershell
 docker compose up --build -d
+```
+
+Open [AgentOS on your computer](http://127.0.0.1:8765) and submit this synthetic ticket:
+
+> The demo Wi-Fi router is offline and the team cannot work.
+
+Review the draft, then select **Accept draft** or save a correction. Copy the run ID for **Open saved run**. Docker keeps decisions in a named SQLite volume so you can reopen the run after restarting the container.
+
+![AgentOS showing a draft recommendation and saved decision for a synthetic Wi-Fi ticket](docs/images/agentos-review.png)
+
+In this demo, the reviewer accepted the draft classifying the Wi-Fi outage as a high-priority network issue.
+
+To verify the build, live inference, review, and persistence in one run, use Python 3.12:
+
+```powershell
+$python312 = Join-Path $HOME 'AppData\Local\Programs\Python\Python312\python.exe'
+& $python312 .\verify_demo.py
+```
+
+The verification script creates a synthetic run and recreates the container while preserving its volume. If the native demo is running, stop it first to free port 8765. If inference fails in Docker, this command checks connectivity to Ollama. Expect HTTP 200:
+
+```powershell
 docker compose exec agentos python -c "from urllib.request import urlopen; print(urlopen('http://host.docker.internal:11434/api/tags', timeout=10).status)"
 ```
 
-An HTTP 200 confirms the container can reach Windows Ollama. If that check fails, use the native browser demo while troubleshooting local Docker networking. The first Docker build may download the free Python base image. Inference uses your existing Windows model.
+## Learning V2 benchmark
 
-Open [the Docker demo](http://127.0.0.1:8765), submit a synthetic ticket, and save the decision. Copy the run ID shown in the browser. Run `docker compose down` and then `docker compose up -d`. Reopen the run by ID to verify persistence. The Docker demo starts with its own SQLite database in a named volume. The native CLI and browser keep using the existing repository database, including `smoke-1`.
+The classifier trains on **216 synthetic tickets generated from 72 scenarios**. A separate set of **18 independently written tickets** is used for evaluation. The reported scores describe this small synthetic benchmark.
 
-To run the Docker build, live inference, approval, and persistence checks together, run `& $python312 .\verify_demo.py` from the repository. It creates one synthetic run and recreates the AgentOS container while preserving its volume.
+| Metric | V2 | Majority baseline |
+| --- | ---: | ---: |
+| Category correct | 16/18 | 3/18 |
+| Priority correct | 16/18 | 6/18 |
+| Category macro F1 | 0.887 | |
+| Priority macro F1 | 0.889 | |
 
-## Local learning and references
+The expected reference appeared in the top two for 16 of 18 tickets. The classifier flagged 7 of 18 tickets for review.
 
-`agentos_learning.py evaluate` trains on 216 synthetic tickets generated from 72 scenarios and scores the result on 18 separately written tickets. Vocabulary and class counts come from the training set. Saved reviews are excluded to prevent benchmark paraphrases from entering training. The report includes majority baselines, per-label precision, recall and F1, macro F1, confusion matrices (actual rows, predicted columns), review counts, and the number of expected references retrieved in the top two. These scores describe the synthetic benchmark.
+```powershell
+docker compose exec agentos python agentos_learning.py evaluate
+docker compose exec agentos python agentos_learning.py promote VERSION
+docker compose exec agentos python agentos_learning.py predict "The vendor invoice shows a duplicate payment."
+```
 
-Use `promote VERSION` with the version printed by evaluation to activate a candidate that beats both baselines. Use `predict "synthetic ticket"` to see the active classifier's category, priority, reference IDs, confidence scores and review flag. The scores express the classifier's relative preference for the predicted labels. They are uncalibrated. The classifier requests review if either score is below 0.75, fewer than two training terms match, or the artifact predates V2. Security covers suspected compromise, including phishing invoices. Billing covers payment and invoice discrepancies.
+Replace `VERSION` with the identifier printed by evaluation. The report includes per-label precision, recall, and F1, plus confusion matrices with actual labels on rows and predicted labels on columns. Vocabulary and class counts come from the training set. Saved reviews are excluded to prevent benchmark paraphrases from entering training.
 
-`rollback` restores the previous promoted version when one exists. V1 artifacts and existing run decisions remain readable in the same database. Prefix these commands with `& $python312 .\agentos_learning.py`, or use `docker compose exec agentos python agentos_learning.py` to work with the Docker database. Run `& $python312 -B -m unittest -v` for the learning regressions.
+Confidence scores are uncalibrated. The classifier flags a prediction for human review if either score is below 0.75, fewer than two training terms match, or the artifact predates V2. The classifier is advisory. Ollama generates browser and CLI drafts, and the reviewer records the final decision. Use `rollback` to restore the previous promoted classifier when one exists. V1 artifacts and existing decisions remain readable.
 
-Ollama generates browser and CLI drafts using local reference notes, including security and billing guidance. Use the existing accept or correct flow to record a human decision. The learning command is advisory and leaves saved decisions untouched.
+## Run without Docker
+
+With Python 3.12 and Ollama running, start the browser demo from the repository root:
+
+```powershell
+$python312 = Join-Path $HOME 'AppData\Local\Programs\Python\Python312\python.exe'
+& $python312 .\agentos_web.py
+```
+
+Open [the local browser demo](http://127.0.0.1:8765). The native browser and CLI share a local SQLite database. The Docker demo uses its own volume. Initial inference may take longer while Ollama loads the model.
+
+Use a unique synthetic run ID for the CLI example:
+
+```powershell
+& $python312 .\agentos.py submit demo-1 'The demo workstation cannot connect to Wi-Fi.'
+& $python312 .\agentos.py show demo-1
+& $python312 .\agentos.py correct demo-1 network high 'The workstation cannot get online.'
+```
+
+Use `accept demo-1` to keep a draft as written. Each run allows one final decision. If Ollama fails, restore it and rerun the original submission with `--retry`.
+
+Run the learning regressions with `& $python312 -B -m unittest -v`.
+
+- [Architecture and delivery milestones](docs/architecture.md)
+- [Project rules](AGENTS.md)
