@@ -1,0 +1,96 @@
+"""Regression tests for the synthetic benchmark and saved classifier versions."""
+import json
+import os
+from pathlib import Path
+import sqlite3
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+
+import agentos
+import agentos_learning as learning
+from agentos_knowledge import retrieve, terms
+
+
+def cli(db, *args):
+    output = subprocess.check_output(
+        [sys.executable, "-B", str(Path(learning.__file__).resolve()), *args],
+        env={**os.environ, "AGENTOS_DATABASE": str(db)}, text=True,
+    )
+    return json.loads(output)
+
+
+class LearningTests(unittest.TestCase):
+    def setUp(self):
+        self.version, artifact, self.metrics = learning.candidate()
+        self.model = json.loads(artifact)
+
+    def test_training_and_benchmark_are_disjoint(self):
+        training_tickets = {frozenset(terms(row[0])) for row in learning.TRAINING}
+        benchmark_tickets = {frozenset(terms(row[0])) for row in learning.HOLDOUT}
+        self.assertGreaterEqual(len(training_tickets), 200)
+        self.assertFalse(training_tickets & benchmark_tickets)
+        self.assertEqual(self.model["vocabulary"], sorted(set().union(*training_tickets)))
+        self.assertNotIn("toner", self.model["vocabulary"])
+        for name in ("category", "priority"):
+            matrix = self.metrics[f"{name}_confusion_matrix"]
+            self.assertEqual(sum(sum(row.values()) for row in matrix.values()), len(learning.HOLDOUT))
+            self.assertGreater(self.metrics[f"{name}_correct"], self.metrics[f"baseline_{name}_correct"])
+
+    def test_security_and_billing_regressions(self):
+        cases = (
+            ("A suspicious invoice email asks recipients to verify credentials.", "security", "KB-SEC"),
+            ("The vendor invoice shows a duplicate payment and needs a refund.", "billing", "KB-BILL"),
+            ("An unauthorized sign-in triggered a malware alert.", "security", "KB-SEC"),
+            ("A cancelled subscription still shows a monthly billing charge.", "billing", "KB-BILL"),
+        )
+        for ticket, category, reference in cases:
+            with self.subTest(ticket=ticket):
+                self.assertEqual(learning.predict(self.model, ticket)["category"], category)
+                self.assertIn(reference, dict(retrieve(ticket)))
+                self.assertEqual(agentos.validate(category, "low", "Synthetic decision")["category"], category)
+
+    def test_review_when_evidence_is_missing(self):
+        result = learning.predict(self.model, "zzxyqq vbbqqq")
+        self.assertTrue(result["requires_human_review"])
+        self.assertIn("insufficient_known_terms", result["review_reasons"])
+        for score in result["confidence"].values():
+            self.assertGreater(score, 0)
+            self.assertLessEqual(score, 1)
+
+    def test_legacy_prediction_promotion_and_rollback(self):
+        # An unversioned artifact and the original SQLite tables predate V2.
+        legacy = learning.train([("Router offline", "network", "high")])
+        for head, labels in zip(legacy["models"], (agentos.CATEGORIES[:4], agentos.PRIORITIES)):
+            head["labels"] = labels
+            head["counts"] = {label: head["counts"][label] for label in labels}
+        with TemporaryDirectory() as directory:
+            path = Path(directory, "test.sqlite3")
+            db = sqlite3.connect(path)
+            with db:
+                db.execute("CREATE TABLE learning_versions (version TEXT PRIMARY KEY, artifact TEXT NOT NULL, metrics TEXT NOT NULL)")
+                db.execute("CREATE TABLE learning_history (id INTEGER PRIMARY KEY, version TEXT NOT NULL)")
+                db.execute("INSERT INTO learning_versions VALUES (?, ?, ?)", ("old", json.dumps(legacy), "{}"))
+                db.execute("INSERT INTO learning_history (version) VALUES ('old')")
+                db.execute(agentos.SCHEMA)
+                db.execute(
+                    "INSERT INTO runs (id, ticket, model, prompt_version, decision) VALUES (?, ?, ?, ?, ?)",
+                    ("reviewed", "The copier had left uniqueparaphrase toner streaks; issue resolved.",
+                     "local", 2, json.dumps(agentos.validate("hardware", "low", "Reviewed"))),
+                )
+            db.close()
+            prior = cli(path, "predict", "Router offline")
+            self.assertIn("legacy_model", prior["review_reasons"])
+            self.assertEqual(prior["category"], "network")
+            self.assertEqual(cli(path, "evaluate")["version"], self.version)
+            cli(path, "promote", self.version)
+            cli(path, "promote", self.version)
+            result = cli(path, "predict", "The vendor invoice has a duplicate charge")
+            self.assertEqual((result["version"], result["category"]), (self.version, "billing"))
+            self.assertEqual(cli(path, "rollback")["active_version"], "old")
+            self.assertEqual(cli(path, "predict", "Router offline"), prior)
+
+
+if __name__ == "__main__":
+    unittest.main()

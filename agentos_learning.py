@@ -4,34 +4,16 @@ from collections import Counter
 from contextlib import closing
 from hashlib import sha256
 import json
-from math import log
+from math import exp, log
 import sqlite3
 
 import agentos
 from agentos_knowledge import retrieve, terms
 
-TRAINING = [
-    ("Wi-Fi offline blocks work", "network", "high"),
-    ("Router offline and work blocked", "network", "high"),
-    ("Wireless is slow but usable", "network", "medium"),
-    ("Monitor power failure blocks work", "hardware", "high"),
-    ("Printer intermittent but usable", "hardware", "medium"),
-    ("Keyboard works with an intermittent key", "hardware", "medium"),
-    ("Software application crash blocks work", "software", "high"),
-    ("Routine software update request", "software", "low"),
-    ("Application slow but usable", "software", "medium"),
-    ("Routine account access request", "other", "low"),
-    ("Routine onboarding permissions request", "other", "low"),
-    ("Routine account change request", "other", "low"),
-]
-HOLDOUT = [
-    ("Branch Wi-Fi offline and nobody can work", "network", "high", "KB-NET"),
-    ("Shared printer has intermittent failures but is still usable", "hardware", "medium", "KB-HW"),
-    ("Routine request to update software on a spare computer", "software", "low", "KB-SW"),
-    ("New employee needs routine onboarding access", "other", "low", "KB-REQ"),
-    ("Application crash prevents staff from completing work", "software", "high", "KB-SW"),
-    ("Wireless on the second floor is slow but remains usable", "network", "medium", "KB-NET"),
-]
+from agentos_dataset import BENCHMARK_VERSION, HOLDOUT, TRAINING
+
+ARTIFACT_VERSION = 2
+CONFIDENCE_THRESHOLD = 0.75
 
 
 def train(rows):
@@ -50,47 +32,90 @@ def train(rows):
     return {"models": models, "vocabulary": sorted(vocabulary)}
 
 
-def classify(model, ticket):
+def predict(model, ticket):
     vocabulary = set(model["vocabulary"])
-    words = terms(ticket) & vocabulary
-    predictions = []
+    words = sorted(terms(ticket) & vocabulary)
+    labels, confidence = [], []
     for head in model["models"]:
-        def score(label):
+        scores = {}
+        for label in head["labels"]:
             counts = head["counts"][label]
-            numerator = head["totals"].get(label, 0) + 1
             denominator = sum(counts.values()) + len(vocabulary)
-            return log(numerator) + sum(log((counts.get(word, 0) + 1) / denominator) for word in sorted(words))
-        predictions.append(max(head["labels"], key=score))
-    return predictions
+            scores[label] = log(head["totals"].get(label, 0) + 1) + sum(
+                log((counts.get(word, 0) + 1) / denominator) for word in words
+            )
+        winner = max(scores, key=scores.get)
+        labels.append(winner)
+        confidence.append(1 / sum(exp(score - scores[winner]) for score in scores.values()))
+    reasons = []
+    if model.get("artifact_version", 1) == 1:
+        reasons.append("legacy_model")
+    if len(words) < 2:
+        reasons.append("insufficient_known_terms")
+    for name, score in zip(("category", "priority"), confidence):
+        if score < model.get("confidence_threshold", CONFIDENCE_THRESHOLD):
+            reasons.append(f"low_{name}_confidence")
+    return {
+        "category": labels[0], "priority": labels[1],
+        "confidence": dict(zip(("category", "priority"), confidence)),
+        "requires_human_review": bool(reasons), "review_reasons": reasons,
+    }
+
+
+def classify(model, ticket):
+    result = predict(model, ticket)
+    return [result["category"], result["priority"]]
+
+
+def label_metrics(matrix):
+    metrics = {}
+    for label, row in matrix.items():
+        true_positives = row[label]
+        support = sum(row.values())
+        predictions = sum(other[label] for other in matrix.values())
+        precision = true_positives / predictions if predictions else 0
+        recall = true_positives / support if support else 0
+        metrics[label] = {
+            "precision": precision, "recall": recall, "support": support,
+            "f1": 2 * precision * recall / (precision + recall) if precision + recall else 0,
+        }
+    return metrics
 
 
 def evaluate(model):
-    hits = [0, 0]
-    baseline = [0, 0]
-    reference_hits = 0
-    for ticket, category, priority, key in HOLDOUT:
-        expected = (category, priority)
-        for index, predicted in enumerate(classify(model, ticket)):
-            hits[index] += int(predicted == expected[index])
-            totals = model["models"][index]["totals"]
-            majority = max(model["models"][index]["labels"], key=lambda label: totals.get(label, 0))
-            baseline[index] += int(majority == expected[index])
-        reference_hits += int(any(reference == key for reference, _ in retrieve(ticket)))
-    return {"held_out": len(HOLDOUT), "category_correct": hits[0], "priority_correct": hits[1],
-            "baseline_category_correct": baseline[0], "baseline_priority_correct": baseline[1],
-            "reference_recall_at_2": reference_hits}
+    predictions = [predict(model, ticket) for ticket, *_ in HOLDOUT]
+    metrics = {
+        "benchmark_version": BENCHMARK_VERSION, "training_examples": len(TRAINING),
+        "held_out": len(HOLDOUT),
+        "human_review_count": sum(result["requires_human_review"] for result in predictions),
+        "reference_recall_at_2": sum(
+            key in {reference for reference, _ in retrieve(ticket)}
+            for ticket, _, _, key in HOLDOUT
+        ),
+    }
+    for column, (name, head) in enumerate(zip(("category", "priority"), model["models"]), 1):
+        labels = tuple(dict.fromkeys((*head["labels"], *(row[column] for row in HOLDOUT))))
+        matrix = {actual: dict.fromkeys(labels, 0) for actual in labels}
+        majority = max(head["labels"], key=lambda label: head["totals"].get(label, 0))
+        for row, result in zip(HOLDOUT, predictions):
+            matrix[row[column]][result[name]] += 1
+        by_label = label_metrics(matrix)
+        metrics.update({
+            f"{name}_correct": sum(matrix[label][label] for label in labels),
+            f"baseline_{name}_correct": sum(row[column] == majority for row in HOLDOUT),
+            f"{name}_confusion_matrix": matrix,
+            f"{name}_by_label": by_label,
+            f"{name}_macro_f1": sum(item["f1"] for item in by_label.values()) / len(labels),
+        })
+    return metrics
 
 
-def candidate(db):
-    db.execute(agentos.SCHEMA)
-    held_out = {frozenset(terms(row[0])) for row in HOLDOUT}
-    rows = {frozenset(terms(row[0])): row for row in TRAINING}
-    for ticket, decision in db.execute("SELECT ticket, decision FROM runs WHERE decision IS NOT NULL ORDER BY reviewed_at, id"):
-        words = frozenset(terms(ticket))
-        if words and words not in held_out:
-            value = json.loads(decision)
-            rows[words] = (ticket, value["category"], value["priority"])
-    model = train(rows.values())
+def candidate():
+    # The benchmark measures only the bundled training set. Saved reviews may
+    # contain benchmark cases or paraphrases and cannot enter this candidate.
+    model = train(TRAINING)
+    model.update(artifact_version=ARTIFACT_VERSION, benchmark_version=BENCHMARK_VERSION,
+                 confidence_threshold=CONFIDENCE_THRESHOLD)
     artifact = json.dumps(model, sort_keys=True)
     return sha256(artifact.encode()).hexdigest()[:16], artifact, evaluate(model)
 
@@ -102,8 +127,8 @@ def main():
     promote = commands.add_parser("promote")
     promote.add_argument("version")
     commands.add_parser("rollback")
-    predict = commands.add_parser("predict")
-    predict.add_argument("ticket")
+    prediction = commands.add_parser("predict")
+    prediction.add_argument("ticket")
     args = parser.parse_args()
     with closing(sqlite3.connect(agentos.DATABASE)) as db, db:
         db.execute("""CREATE TABLE IF NOT EXISTS learning_versions (
@@ -113,7 +138,7 @@ def main():
         if args.action in ("promote", "rollback"):
             db.execute("BEGIN IMMEDIATE")
         if args.action in ("evaluate", "promote"):
-            version, artifact, metrics = candidate(db)
+            version, artifact, metrics = candidate()
             if args.action == "promote":
                 if version != args.version:
                     parser.error("Candidate changed. Evaluate it again before promotion.")
@@ -135,8 +160,7 @@ def main():
                     parser.error("Evaluate and promote a candidate first.")
                 version = history[0][1]
                 artifact = db.execute("SELECT artifact FROM learning_versions WHERE version = ?", (version,)).fetchone()[0]
-                category, priority = classify(json.loads(artifact), args.ticket)
-                result = {"version": version, "category": category, "priority": priority,
+                result = {"version": version, **predict(json.loads(artifact), args.ticket),
                           "references": [key for key, _ in retrieve(args.ticket)]}
     print(json.dumps(result, indent=2))
 

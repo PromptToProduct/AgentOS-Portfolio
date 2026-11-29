@@ -6,6 +6,8 @@ REFERENCES = {
     "KB-HW": "Monitor keyboard printer hardware cable power. Check the cable and power indicator before escalating.",
     "KB-SW": "Application software crash update install error. Record the error message and check whether a restart helps.",
     "KB-REQ": "Routine access request account permissions onboarding. Confirm the request with the designated reviewer.",
+    "KB-SEC": "Phishing credentials malware unauthorized access suspicious attachment alert. Refer suspected compromise to the security reviewer.",
+    "KB-BILL": "Invoice billing payment refund subscription card charge. Ask the billing reviewer to verify the discrepancy.",
 }
 
 
