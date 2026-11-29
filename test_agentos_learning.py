@@ -59,6 +59,17 @@ class LearningTests(unittest.TestCase):
             self.assertGreater(score, 0)
             self.assertLessEqual(score, 1)
 
+    def test_revoked_dispatch_permissions_are_account_access(self):
+        training_keys = {frozenset(terms(row[0])) for row in learning.TRAINING}
+        cases = (
+            ("Access to the only dispatch account was revoked by mistake and all shipments have stopped.", "high"),
+            ("Dispatch permissions were removed in error. Staff can continue with a manual workaround.", "medium"),
+        )
+        for ticket, priority in cases:
+            with self.subTest(ticket=ticket):
+                self.assertNotIn(frozenset(terms(ticket)), training_keys)
+                self.assertEqual(learning.classify(self.model, ticket), ["other", priority])
+
     def test_routine_editor_maintenance_is_low_priority_software(self):
         training_keys = {frozenset(terms(row[0])) for row in learning.TRAINING}
         tickets = (
