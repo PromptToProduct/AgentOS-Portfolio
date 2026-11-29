@@ -75,11 +75,84 @@ IMPACTS = {
     ),
 }
 
+EVERYDAY_SCENARIOS = {
+    "hardware": (
+        "My laptop will not turn on", "The printer on our floor is out of order",
+        "My monitor shows no picture", "The desk phone handset is broken",
+        "My headphones stopped working", "The tablet screen is cracked",
+        "The projector bulb has burned out", "The scanner at the front desk stopped scanning",
+        "My charger cable is frayed", "The keyboard is missing keys",
+        "The computer makes a loud grinding noise", "The mouse cursor jumps around",
+    ),
+    "software": (
+        "The app keeps crashing when I open it", "I get an error message every time I save",
+        "The program is very slow to load", "An update broke the reporting tool",
+        "I need a program installed on my computer", "Please uninstall an old application",
+        "The app shows a license expired message", "My email program will not sync",
+        "The video meeting app freezes", "The website form throws an error",
+        "A plugin stopped working after the update", "The spreadsheet formulas are not calculating",
+    ),
+    "network": (
+        "The internet is down in our office", "Wi-Fi keeps dropping on my laptop",
+        "I cannot reach the shared drive", "The network is very slow today",
+        "Video calls keep cutting out", "The VPN will not connect from home",
+        "Our cable modem lights are off", "A network cable is unplugged in the meeting room",
+        "The office firewall blocks a website we need", "We need an extra network port installed",
+        "The wireless signal is weak in the break room", "Remote staff cannot connect to office systems",
+    ),
+    "other": (
+        "Please set up an account for a new hire", "Our team needs a new distribution group",
+        "Can someone explain how to request equipment", "I need permission to approve requests",
+        "Please move a user to a different department group", "A manager needs delegate access to a mailbox",
+        "We need a list of who has access to the project site", "Please reset my access to the booking system",
+        "A staff member is leaving and needs their access removed", "We need training on using the help desk portal",
+        "Please change the owner of a shared team space", "I was locked out of the approval workflow",
+    ),
+    "security": (
+        "I clicked a link in a suspicious email", "Someone signed in to my account without permission",
+        "My password was posted somewhere public", "I received a scam message pretending to be the help desk",
+        "Antivirus flagged a file on my computer", "Unknown login alerts keep arriving",
+        "A laptop with company data was lost", "An attacker is sending emails from a staff account",
+        "Someone asked me for my login code by phone", "A fake invoice email asked staff to type in their password",
+        "A user entered credentials on a fake website", "Malware was found on a shared computer",
+    ),
+    "billing": (
+        "We were charged twice this month", "The invoice amount is wrong",
+        "Our payment did not go through", "We need a refund for a cancelled service",
+        "Please send a copy of our receipt", "The bill lists a service we never ordered",
+        "Our account shows an overdue balance we already paid", "The subscription price went up without notice",
+        "We need the invoice addressed to a different department", "A late fee was added in error",
+        "Our card payment was declined", "Finance needs a statement of account",
+    ),
+}
+
+EVERYDAY_IMPACTS = {
+    "low": (
+        "It can wait until next week.",
+        "Just letting you know for the records.",
+        "Nothing is broken right now; it is only a small request.",
+        "This is not urgent and nobody is blocked.",
+    ),
+    "medium": (
+        "We are managing for now but it is slowing us down.",
+        "People can still work, just more slowly.",
+        "We found a temporary way around it.",
+        "Some staff are affected but most can carry on.",
+    ),
+    "high": (
+        "Nobody can work until this is fixed.",
+        "This is urgent and we have no backup option.",
+        "Customers are affected right now.",
+        "Everything has stopped and we need help immediately.",
+    ),
+}
+
 TRAINING = tuple(
     (f"{scenario}. {wording[index % len(wording)]}", category, priority)
-    for category, scenarios in SCENARIOS.items()
+    for seeds, impacts in ((SCENARIOS, IMPACTS), (EVERYDAY_SCENARIOS, EVERYDAY_IMPACTS))
+    for category, scenarios in seeds.items()
     for index, scenario in enumerate(scenarios)
-    for priority, wording in IMPACTS.items()
+    for priority, wording in impacts.items()
 )
 
 HOLDOUT = (

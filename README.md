@@ -39,7 +39,7 @@ docker compose exec agentos python -c "from urllib.request import urlopen; print
 
 ## Learning V2 benchmark
 
-The classifier trains on **216 synthetic tickets generated from 72 scenarios**. A separate set of **18 independently written tickets** is used for evaluation. The reported scores describe this small synthetic benchmark.
+The classifier trains on **432 synthetic tickets generated from 144 scenarios** (72 template-style and 72 written in everyday language). A separate set of **18 independently written tickets** is used for evaluation. The reported scores describe this small synthetic benchmark.
 
 | Metric | V2 | Majority baseline |
 | --- | ---: | ---: |
